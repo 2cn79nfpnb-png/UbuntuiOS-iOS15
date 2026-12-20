@@ -121,6 +121,7 @@ jobs:
           prepare ios-network
           prepare kernel-host-tools
           dependencies/prepare.sh --archive-manifest dependencies/kernel-host-tools/archives.tsv
+          dependencies/prepare.sh --archive-manifest dependencies/llvm/archives.tsv
       - name: Kernel host tools
         run: dependencies/build-kernel-host-tools.sh --jobs $JOBS
       - name: Prepare kernel source

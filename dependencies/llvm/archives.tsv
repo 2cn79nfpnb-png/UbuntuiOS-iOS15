@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Build-only archive for dependencies/build-apple-gpu-llvm.sh. The iOS Simulator
-# GPU prefix links Mesa llvmpipe against LLVM built from this release, which
+# Build-only archive for dependencies/build-apple-gpu-llvm.sh. The software-
+# rendered GPU prefixes (iOS Simulator and iOS device) link Mesa llvmpipe
+# against LLVM built from this release, which
 # Mesa 26.2 supports (it asks for LLVM 8 or newer on AArch64). The SHA-256 is
 # the identity of the source and matches the checksum Homebrew's llvm@22
 # formula records for the same URL.
