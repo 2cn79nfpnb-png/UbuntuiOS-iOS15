@@ -7,6 +7,8 @@
 #include <charconv>
 #include <cmath>
 #include <cstddef>
+#include <cstdio>
+#include <locale.h>
 #include <vector>
 
 namespace uml::gnss {
@@ -101,14 +103,19 @@ struct Utc final {
 {
     if (std::fabs(value) < 0.5 * std::pow(10.0, -precision))
         value = 0.0;
-    std::array<char, 48> buffer {};
-    const auto [end, error] = std::to_chars(
-        buffer.data(),
-        buffer.data() + buffer.size(),
-        value,
-        std::chars_format::fixed,
-        precision);
-    (void)error;
+    std::array<char, 64> buffer {};
+    locale_t cLocale = newlocale(LC_NUMERIC_MASK, "C", nullptr);
+    locale_t previous = cLocale ? uselocale(cLocale) : nullptr;
+    const int written = std::snprintf(
+        buffer.data(), buffer.size(), "%.*f", precision, value);
+    if (previous)
+        uselocale(previous);
+    if (cLocale)
+        freelocale(cLocale);
+    if (written <= 0)
+        return {};
+    const auto end = buffer.data() +
+        std::min(static_cast<std::size_t>(written), buffer.size() - 1);
     return std::string(buffer.data(), end);
 }
 
