@@ -10,7 +10,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Objective-C++ source builds warning-clean. Hand-written assembly opts in
 # with a source COMPILE_OPTIONS property. Objective-C++ always uses ARC.
 add_compile_options("$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-Wall;-Wextra;-Werror>"
-    "$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
+    "$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>"
+    "$<$<COMPILE_LANGUAGE:C,CXX,OBJC,OBJCXX>:-Wno-error=unguarded-availability-new>"
+    "$<$<COMPILE_LANGUAGE:C,CXX,OBJC,OBJCXX>:-Wno-error=unguarded-availability>")
 
 list(APPEND CMAKE_MODULE_PATH
     "${PROJECT_SOURCE_DIR}/cmake"

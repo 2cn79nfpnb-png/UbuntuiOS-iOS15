@@ -18,22 +18,22 @@ if(PLATFORM STREQUAL "macos")
     set(_minimum_os_key LSMinimumSystemVersion)
     set(_deployment_target 27.0)
 elseif(PLATFORM STREQUAL "ios")
-    set(_platform_contract ios-device-gpu-vulkan-arm64.tsv)
+    # The legacy iOS 15-18 device has no Metal 4 device for KosmicKrisp, so
+    # its prefix is the software variant: Mesa's llvmpipe and softpipe
+    # rasterizers on the CPU, with no Vulkan driver and no Venus.
+    set(_platform_contract ios-device-gpu-software-arm64.tsv)
     set(_mach_platform 2)
     set(_minimum_os_key MinimumOSVersion)
-    set(_deployment_target 26.0)
+    set(_deployment_target 15.0)
 elseif(PLATFORM STREQUAL "ios-simulator")
-    # KosmicKrisp is a Metal 4 driver and the iOS Simulator exposes no Metal 4
-    # device, so the Simulator prefix is the software variant: Mesa's llvmpipe
-    # and softpipe rasterizers on the CPU, with no Vulkan driver and no Venus.
     set(_platform_contract ios-simulator-gpu-software-arm64.tsv)
     set(_mach_platform 7)
     set(_minimum_os_key MinimumOSVersion)
-    set(_deployment_target 26.0)
+    set(_deployment_target 15.0)
 else()
     message(FATAL_ERROR "Unsupported Apple GPU platform: ${PLATFORM}")
 endif()
-if(PLATFORM STREQUAL "ios-simulator")
+if(PLATFORM STREQUAL "ios-simulator" OR PLATFORM STREQUAL "ios")
     set(_software TRUE)
 else()
     set(_software FALSE)

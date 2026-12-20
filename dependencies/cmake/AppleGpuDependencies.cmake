@@ -3,10 +3,10 @@
 include_guard(GLOBAL)
 
 # The Apple GPU product renders OpenGL with Mesa's Zink Gallium driver on the
-# KosmicKrisp Vulkan driver. The iOS Simulator has no Metal 4 device for
-# KosmicKrisp, so its prefix is the software variant: Mesa's llvmpipe
-# rasterizer (and softpipe) on the CPU, no Vulkan driver and no Venus. The
-# platform alone selects it; no cache option does.
+# KosmicKrisp Vulkan driver. The legacy iOS 15-18 fork targets devices without
+# Metal 4 and the iOS Simulator, so their prefixes are the software variant:
+# Mesa's llvmpipe rasterizer (and softpipe) on the CPU, no Vulkan driver and
+# no Venus. The platform alone selects it; no cache option does.
 set(_uml_apple_gpu_software FALSE)
 if(UML_APPLE_PLATFORM STREQUAL "macos")
     set(_uml_apple_gpu_default_prefix
@@ -14,6 +14,7 @@ if(UML_APPLE_PLATFORM STREQUAL "macos")
 elseif(UML_APPLE_PLATFORM STREQUAL "ios")
     set(_uml_apple_gpu_default_prefix
         "${PROJECT_SOURCE_DIR}/.build/dependencies/apple-gpu-vulkan-experiment/ios-device-arm64")
+    set(_uml_apple_gpu_software TRUE)
 elseif(UML_APPLE_PLATFORM STREQUAL "ios-simulator")
     set(_uml_apple_gpu_default_prefix
         "${PROJECT_SOURCE_DIR}/.build/dependencies/apple-gpu-vulkan-experiment/ios-simulator-arm64")

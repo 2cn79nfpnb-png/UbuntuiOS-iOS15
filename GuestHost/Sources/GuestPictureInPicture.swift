@@ -54,7 +54,7 @@ final class FrameRelay: @unchecked Sendable {
             scheduled = false
             lock.unlock()
             guard let frame else { return }
-            MainActor.assumeIsolated { handler?(frame) }
+            DispatchQueue.main.async { handler?(frame) }
         }
     }
 }
@@ -345,7 +345,7 @@ final class GuestPictureInPicture: NSObject, PictureInPictureWindow {
         ) { [weak self] _ in
             // Guest audio claims and drops the shared session on its own
             // terms; the window needs it to be ours as the app leaves.
-            MainActor.assumeIsolated {
+            DispatchQueue.main.async {
                 self?.configureAudioSession()
             }
         }

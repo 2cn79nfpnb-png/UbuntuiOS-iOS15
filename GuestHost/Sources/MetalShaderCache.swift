@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import CoreFoundation
 import Darwin
 import Foundation
 
@@ -130,8 +131,7 @@ nonisolated enum MetalShaderCache {
             userCacheDirectory: root,
             bundleIdentifier: bundleIdentifier
         )
-        let clock = ContinuousClock()
-        let start = clock.now
+        let start = CFAbsoluteTimeGetCurrent()
         let limit = megabytes(indexLimit)
         do {
             switch try removeIfBloated(at: cache) {
@@ -148,9 +148,7 @@ nonisolated enum MetalShaderCache {
                     megabytes(size.data)
                 ))
             case .removed(let size):
-                let elapsed = start.duration(to: clock.now)
-                let milliseconds = Double(elapsed.components.seconds) * 1000 +
-                    Double(elapsed.components.attoseconds) / 1e15
+                let milliseconds = (CFAbsoluteTimeGetCurrent() - start) * 1000
                 print(String(
                     format: "Kernarium: removed the Metal shader cache, index %.1f MB over %.1f MB, data %.1f MB, in %.1f ms",
                     megabytes(size.index),

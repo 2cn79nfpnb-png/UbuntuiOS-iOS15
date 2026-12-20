@@ -70,7 +70,7 @@ struct EmulatorSettingsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        LegacyNavigationStack {
             Form {
                 Section {
                     SettingsHeroCard()
@@ -78,7 +78,7 @@ struct EmulatorSettingsView: View {
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
-                .listSectionSpacing(12)
+                .legacyListSectionSpacing(12)
 
                 Section {
                     Toggle("Retina mode", isOn: $configuration.retinaMode)
@@ -105,8 +105,8 @@ struct EmulatorSettingsView: View {
                         in: 1...maximumVCPUCount
                     )
                     .accessibilityIdentifier("vCPUCountStepper")
-                    .onChange(of: configuration.vCPUCount) { oldCount, _ in
-                        configuration.vCPUCountChanged(from: oldCount)
+                    .legacyOnChange(of: configuration.vCPUCount) { _ in
+                        configuration.vCPUCountChanged(from: 0)
                     }
 
                     // Where no size fits (the bound is zero) the stepper has no
@@ -270,7 +270,7 @@ struct EmulatorSettingsView: View {
                         systemName: "circle.lefthalf.filled"
                     )
                 }
-                .onChange(of: configuration.rootfsFilename) { _, filename in
+                .legacyOnChange(of: configuration.rootfsFilename) { filename in
                     let background = BackgroundSettings(defaults: defaults)
                     backgroundMode = background.mode(forGuest: filename)
                 }
@@ -317,9 +317,9 @@ struct EmulatorSettingsView: View {
         switch jit.state {
         case .off:
             return "CPU JIT is off: the guest runs on the slower gadget " +
-                "engine. GPU 3D (OpenGL/GLES/Vulkan over Virtio-GPU + " +
-                "KosmicKrisp) is always on. Open UbuntuiOS from StikDebug " +
-                "or tap the button below to prepare the JIT."
+                "engine. GPU 3D (OpenGL/GLES over Virtio-GPU + Mesa " +
+                "llvmpipe software rasterizer) is always on. Open UbuntuiOS " +
+                "from StikDebug or tap the button below to prepare the JIT."
         case .preparing:
             return "CPU JIT: preparing executable memory with the debugger…"
         case .active:

@@ -1,22 +1,23 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Build the LLVM libraries the iOS Simulator's llvmpipe links, from the
+# Build the LLVM libraries llvmpipe links for an iOS target, from the
 # authenticated source archive of dependencies/llvm/archives.tsv. Only
-# dependencies/build-apple-gpu.sh runs it, for the ios-simulator platform:
+# dependencies/build-apple-gpu.sh runs it, for the ios and ios-simulator
+# platforms (the legacy iOS 15-18 software GPU variant and the Simulator):
 # Mesa's llvmpipe is a JIT over LLVM's AArch64 back end, and it links these
 # static libraries into MesaGallium, so the published GPU prefix ships no LLVM
-# file. The macOS and iOS device GPU builds never call it.
+# file. The macOS GPU build never calls it.
 #
 # Two passes of the same source and options. The first builds the three tools
 # the cross build must run on this machine -- llvm-tblgen, llvm-min-tblgen and
-# llvm-config -- for macOS. The second builds the libraries for the iOS
-# Simulator and installs the first pass's llvm-config beside them: it
-# resolves every path from its own location, so it describes the Simulator
-# libraries to Mesa's meson, which cannot run one built for the Simulator.
+# llvm-config -- for macOS. The second builds the libraries for the chosen iOS
+# target (device or Simulator) and installs the first pass's llvm-config beside
+# them: it resolves every path from its own location, so it describes the
+# target libraries to Mesa's meson, which cannot run one built for iOS.
 #
-# Usage: dependencies/build-apple-gpu-llvm.sh --archive PATH --prefix PATH
-#            --work-root PATH [--jobs NUMBER]
+# Usage: dependencies/build-apple-gpu-llvm.sh --platform ios|ios-simulator
+#            --archive PATH --prefix PATH --work-root PATH [--jobs NUMBER]
 set -eu
 
 ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -24,9 +25,10 @@ ARCHIVE=
 PREFIX=
 WORK_ROOT=
 JOBS=8
-# The Simulator libraries build at the iOS floor and the build machine's own
-# pass, whose tools run on this Mac, at the macOS floor.
-DEPLOYMENT_TARGET=26.0
+PLATFORM=ios-simulator
+# The iOS libraries build at the iOS floor (iOS 15 for the legacy fork) and the
+# build machine's own pass, whose tools run on this Mac, at the macOS floor.
+DEPLOYMENT_TARGET=15.0
 NATIVE_DEPLOYMENT_TARGET=27.0
 
 fail()
@@ -37,6 +39,11 @@ fail()
 
 while [ "$#" -gt 0 ]; do
 	case "$1" in
+	--platform)
+		[ "$#" -ge 2 ] || fail "--platform requires a value"
+		PLATFORM=$2
+		shift 2
+		;;
 	--archive)
 		[ "$#" -ge 2 ] || fail "--archive requires a path"
 		ARCHIVE=$2
@@ -60,6 +67,10 @@ while [ "$#" -gt 0 ]; do
 	*) fail "unknown option: $1" ;;
 	esac
 done
+case "$PLATFORM" in
+ios | ios-simulator) ;;
+*) fail "platform must be ios or ios-simulator: $PLATFORM" ;;
+esac
 [ -f "$ARCHIVE" ] || fail "--archive must name the source archive"
 [ -n "$PREFIX" ] && [ -n "$WORK_ROOT" ] ||
 	fail "--prefix and --work-root are required"
@@ -88,9 +99,18 @@ esac
 VERSION=${TOP#llvm-project-}
 VERSION=${VERSION%.src}
 
+if [ "$PLATFORM" = ios ]; then
+	TARGET_SDK_NAME=iphoneos
+	TARGET_TRIPLE="arm64-apple-ios$DEPLOYMENT_TARGET"
+	TARGET_LABEL="the iOS device"
+else
+	TARGET_SDK_NAME=iphonesimulator
+	TARGET_TRIPLE="arm64-apple-ios$DEPLOYMENT_TARGET-simulator"
+	TARGET_LABEL="the iOS Simulator"
+fi
 NATIVE_SDK=$($XCRUN --sdk macosx --show-sdk-path)
-SIMULATOR_SDK=$($XCRUN --sdk iphonesimulator --show-sdk-path)
-[ -d "$NATIVE_SDK" ] && [ -d "$SIMULATOR_SDK" ] ||
+TARGET_SDK=$($XCRUN --sdk "$TARGET_SDK_NAME" --show-sdk-path)
+[ -d "$NATIVE_SDK" ] && [ -d "$TARGET_SDK" ] ||
 	fail "xcrun returned an invalid SDK"
 CC=$($XCRUN --sdk macosx --find clang)
 CXX=$($XCRUN --sdk macosx --find clang++)
@@ -139,7 +159,7 @@ set -- -G Ninja -DCMAKE_BUILD_TYPE=Release \
 	-DBUILD_SHARED_LIBS=OFF -DLLVM_ENABLE_PIC=ON
 
 NATIVE_BUILD="$WORK_ROOT/llvm-native"
-SIMULATOR_BUILD="$WORK_ROOT/llvm-simulator"
+TARGET_BUILD="$WORK_ROOT/llvm-$PLATFORM"
 LLVM_STEP=native-configure
 llvm_cmake -S "$SOURCE/llvm" -B "$NATIVE_BUILD" "$@" \
 	-DCMAKE_OSX_DEPLOYMENT_TARGET="$NATIVE_DEPLOYMENT_TARGET" \
@@ -148,16 +168,16 @@ LLVM_STEP=native-build
 llvm_cmake --build "$NATIVE_BUILD" -j "$JOBS" \
 	--target llvm-tblgen llvm-min-tblgen llvm-config
 
-# The Simulator libraries. LLVM links its shared tool libraries (remarks, LTO,
+# The target libraries. LLVM links its shared tool libraries (remarks, LTO,
 # the C API dylib) with ELF linker flags when the system is named iOS, and
 # ld rejects them, so those targets are off; the C++ libraries Mesa links are
 # static and unaffected.
-LLVM_STEP=simulator-configure
-llvm_cmake -S "$SOURCE/llvm" -B "$SIMULATOR_BUILD" "$@" \
-	-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$SIMULATOR_SDK" \
+LLVM_STEP=ios-configure
+llvm_cmake -S "$SOURCE/llvm" -B "$TARGET_BUILD" "$@" \
+	-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$TARGET_SDK" \
 	-DCMAKE_OSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
-	-DLLVM_HOST_TRIPLE="arm64-apple-ios$DEPLOYMENT_TARGET-simulator" \
-	-DLLVM_DEFAULT_TARGET_TRIPLE="arm64-apple-ios$DEPLOYMENT_TARGET-simulator" \
+	-DLLVM_HOST_TRIPLE="$TARGET_TRIPLE" \
+	-DLLVM_DEFAULT_TARGET_TRIPLE="$TARGET_TRIPLE" \
 	-DLLVM_TARGET_ARCH=AArch64 \
 	-DLLVM_TABLEGEN="$NATIVE_BUILD/bin/llvm-tblgen" \
 	-DLLVM_NATIVE_TOOL_DIR="$NATIVE_BUILD/bin" \
@@ -166,14 +186,14 @@ llvm_cmake -S "$SOURCE/llvm" -B "$SIMULATOR_BUILD" "$@" \
 	-DLLVM_TOOL_REMARKS_SHLIB_BUILD=OFF -DLLVM_TOOL_LTO_BUILD=OFF \
 	-DLLVM_BUILD_LLVM_C_DYLIB=OFF -DLLVM_ENABLE_LTO=OFF \
 	-DCMAKE_INSTALL_PREFIX="$PREFIX"
-LLVM_STEP=simulator-build
-llvm_cmake --build "$SIMULATOR_BUILD" -j "$JOBS" \
+LLVM_STEP=ios-build
+llvm_cmake --build "$TARGET_BUILD" -j "$JOBS" \
 	--target install-llvm-libraries install-llvm-headers \
 		install-cmake-exports
 mkdir -p -- "$PREFIX/bin"
 install -m 0755 "$NATIVE_BUILD/bin/llvm-config" "$PREFIX/bin/llvm-config"
 
-# The installed llvm-config must describe the Simulator libraries Mesa links.
+# The installed llvm-config must describe the target libraries Mesa links.
 CONFIG="$PREFIX/bin/llvm-config"
 [ "$("$CONFIG" --version)" = "$VERSION" ] ||
 	fail "llvm-config does not report LLVM $VERSION"
@@ -184,4 +204,4 @@ CONFIG="$PREFIX/bin/llvm-config"
 [ "$("$CONFIG" --libdir)" = "$PREFIX/lib" ] ||
 	fail "llvm-config does not describe the installed libraries"
 [ -f "$PREFIX/lib/libLLVMCore.a" ] || fail "LLVM installed no libraries"
-printf '%s\n' "built LLVM $VERSION for the iOS Simulator: $PREFIX"
+printf '%s\n' "built LLVM $VERSION for $TARGET_LABEL: $PREFIX"

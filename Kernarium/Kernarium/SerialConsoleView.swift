@@ -72,7 +72,7 @@ final class SerialConsoleController: ObservableObject {
         // guest wrote it; anything else is a broken contract, not a race.
         kernarium_runtime_loader_set_console_output_handler {
             @Sendable [weak self] data in
-            MainActor.assumeIsolated {
+            DispatchQueue.main.async {
                 self?.receive(data)
             }
         }

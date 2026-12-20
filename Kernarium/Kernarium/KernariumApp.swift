@@ -22,14 +22,10 @@ struct KernariumApp: App {
         // initialization, so a variable added after that leaves its copy
         // pointing at freed memory and the next terminal configuration
         // crashes. Every process variable is set here, before any view.
-        // The Simulator has no Metal 4 device, so its provider is Mesa's
-        // llvmpipe rasterizer, which Mesa selects when software rendering
-        // is forced.
-        #if targetEnvironment(simulator)
+        // This legacy fork targets iOS 15-18, which have no Metal 4 device
+        // for KosmicKrisp, so its provider is Mesa's llvmpipe rasterizer;
+        // Mesa selects it when software rendering is forced.
         setenv("LIBGL_ALWAYS_SOFTWARE", "true", 1)
-        #else
-        setenv("MESA_LOADER_DRIVER_OVERRIDE", "zink", 1)
-        #endif
     }
 
     var body: some Scene {

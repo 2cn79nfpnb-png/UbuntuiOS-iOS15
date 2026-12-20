@@ -135,7 +135,7 @@ struct BootSplashView: View {
             }
         }
         .padding(24)
-        .glassEffect(.regular, in: .rect(cornerRadius: 26))
+        .legacyGlass(cornerRadius: 26)
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("bootSplash")

@@ -20,7 +20,8 @@ protocol MicrophonePermission {
 
 nonisolated struct SystemMicrophonePermission: MicrophonePermission {
     var access: MicrophoneAccess {
-        switch AVAudioApplication.shared.recordPermission {
+        // AVAudioApplication is iOS 17+; the legacy fork targets iOS 15.
+        switch AVAudioSession.sharedInstance().recordPermission {
         case .granted: .granted
         case .undetermined: .notAsked
         default: .denied
@@ -28,7 +29,7 @@ nonisolated struct SystemMicrophonePermission: MicrophonePermission {
     }
 
     func request(_ answered: @escaping @Sendable (MicrophoneAccess) -> Void) {
-        AVAudioApplication.requestRecordPermission { granted in
+        AVAudioSession.sharedInstance().requestRecordPermission { granted in
             answered(granted ? .granted : .denied)
         }
     }

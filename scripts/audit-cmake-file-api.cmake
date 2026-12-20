@@ -353,15 +353,18 @@ function(uml_audit_macos_only_x86_jit TARGET_NAME TARGET_JSON)
     endforeach()
 endfunction()
 
-# The software GPU renderer is the iOS Simulator's alone: the Simulator has no
-# Metal 4 device for KosmicKrisp, so its product renders on the CPU, and no
-# other product may fall back to that. Outside an ios-simulator configuration
-# the build may not select it (UML_GPU_SOFTWARE_RENDERER), no target may compile
-# with it, and no target may link a library of a software GPU prefix, which is
-# the prefix that carries the Simulator's platform contract.
-set(GPU_SOFTWARE_RENDERER_CONTRACT
-    "share/uml-dependencies/ios-simulator-gpu-software-arm64.tsv")
-if(NOT APPLE_PLATFORM STREQUAL "ios-simulator" AND
+# The software GPU renderer belongs to the iOS targets: the legacy iOS 15-18
+# device fork and the iOS Simulator have no Metal 4 device for KosmicKrisp, so
+# they render on the CPU. Only macOS may not select it: its build may not set
+# UML_GPU_SOFTWARE_RENDERER, compile with it, or link a software GPU prefix.
+if(APPLE_PLATFORM STREQUAL "ios-simulator")
+    set(GPU_SOFTWARE_RENDERER_CONTRACT
+        "share/uml-dependencies/ios-simulator-gpu-software-arm64.tsv")
+else()
+    set(GPU_SOFTWARE_RENDERER_CONTRACT
+        "share/uml-dependencies/ios-device-gpu-software-arm64.tsv")
+endif()
+if(APPLE_PLATFORM STREQUAL "macos" AND
    GPU_SOFTWARE_RENDERER_CACHE)
     message(FATAL_ERROR
         "Simulator-only software GPU renderer in a "
@@ -436,7 +439,7 @@ foreach(INDEX RANGE 0 ${TARGET_COUNT})
         list(GET TARGET_NAMES ${INDEX} AUDITED_TARGET_NAME)
         uml_audit_macos_only_x86_jit("${AUDITED_TARGET_NAME}" "${TARGET_JSON}")
     endif()
-    if(NOT APPLE_PLATFORM STREQUAL "ios-simulator")
+    if(APPLE_PLATFORM STREQUAL "macos")
         list(GET TARGET_NAMES ${INDEX} AUDITED_TARGET_NAME)
         uml_audit_simulator_only_software_renderer(
             "${AUDITED_TARGET_NAME}" "${TARGET_JSON}")

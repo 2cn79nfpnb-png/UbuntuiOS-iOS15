@@ -101,7 +101,7 @@ struct ContentView: View {
             // its content, and the system's corner offset can outlive the
             // window it described, so the offset applies only to a scene
             // smaller than the screen.
-            .containerCornerOffset(
+            .legacyContainerCornerOffset(
                 SceneCoverage.cornerOffsetEdges(coversScreen: sceneCoversScreen),
                 sizeToFit: true
             )
@@ -165,7 +165,7 @@ struct ContentView: View {
         ) { _ in
             GuestPictureInPicture.shared.refresh()
         }
-        .onChange(of: spacePause.pause != nil) { _, paused in
+        .legacyOnChange(of: spacePause.pause != nil) { paused in
             // The screen over the guest says why it is paused, and a sheet
             // or a keyboard would cover it.
             guard paused else { return }
@@ -176,12 +176,12 @@ struct ContentView: View {
         .task {
             JitAcceleration.shared.prepareIfAttached()
         }
-        .onChange(of: scenePhase) { _, phase in
+        .legacyOnChange(of: scenePhase) { phase in
             if phase == .active {
                 JitAcceleration.shared.prepareIfAttached()
             }
         }
-        .onChange(of: launcher.phase) { _, phase in
+        .legacyOnChange(of: launcher.phase) { phase in
             GuestPictureInPicture.shared.guestRunningChanged(phase == .running)
             // Nothing is left to type into, and the keyboard would cover
             // the notice.
@@ -193,7 +193,7 @@ struct ContentView: View {
 
     @ViewBuilder
     private var floatingButtons: some View {
-        GlassEffectContainer(spacing: FloatingControlMetrics.spacing) {
+        LegacyGlassContainer(spacing: FloatingControlMetrics.spacing) {
             floatingButtonsContent
         }
     }
@@ -294,8 +294,7 @@ struct ContentView: View {
             floatingIcon(systemName: systemName)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
-        .glassEffectID(identifier, in: floatingButtonNamespace)
+        .legacyFloatingGlass(id: identifier, in: floatingButtonNamespace)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityIdentifier(identifier)
     }
@@ -503,7 +502,7 @@ private struct GuestRestartingBadge: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .glassEffect(.regular, in: .capsule)
+        .legacyGlassCapsule()
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("guestRestartingBadge")
@@ -637,7 +636,7 @@ private struct GuestNoticeCard: View {
         }
         .padding(20)
         .frame(maxWidth: 320)
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+        .legacyGlass(cornerRadius: 24)
     }
 }
 
@@ -1052,7 +1051,7 @@ final class EmulatorLauncher: ObservableObject, SpaceRun {
             guard let restart = GuestRestartEvent(
                 event: event, restartCount: restartCount
             ) else { return }
-            MainActor.assumeIsolated {
+            DispatchQueue.main.async {
                 EmulatorLauncher.shared.guestRestarted(restart)
             }
         }

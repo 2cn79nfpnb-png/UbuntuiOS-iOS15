@@ -4,13 +4,14 @@
 # Build the Apple GPU product -- Mesa (Zink on KosmicKrisp), libepoxy and
 # virglrenderer -- from sources authenticated by dependencies/prepare.sh.
 #
-# The ios-simulator platform is the product's software variant: the iOS
-# Simulator has no Metal 4 device, so KosmicKrisp cannot run there. It builds
-# the same pinned Mesa, libepoxy and virglrenderer as CPU rasterizers
-# (MESA_SOFTWARE_DRIVERS) with no Vulkan driver and no Venus. llvmpipe, the
-# fast one, JITs through LLVM, which dependencies/build-apple-gpu-llvm.sh
-# builds from its authenticated source archive and Mesa links statically; the
-# macOS and iOS device builds neither build nor link it.
+# The ios-simulator and legacy ios (iOS 15-18) platforms are the product's
+# software variant: neither has a Metal 4 device, so KosmicKrisp cannot run
+# there. They build the same pinned Mesa, libepoxy and virglrenderer as CPU
+# rasterizers (MESA_SOFTWARE_DRIVERS) with no Vulkan driver and no Venus.
+# llvmpipe, the fast one, JITs through LLVM, which
+# dependencies/build-apple-gpu-llvm.sh builds from its authenticated source
+# archive and Mesa links statically; the macOS build neither builds nor links
+# it.
 set -eu
 
 ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -105,7 +106,7 @@ esac
 # floor; the iOS device and Simulator products build at the iOS floor. Each
 # platform below sets DEPLOYMENT_TARGET to its own.
 MACOS_DEPLOYMENT_TARGET=27.0
-IOS_DEPLOYMENT_TARGET=26.0
+IOS_DEPLOYMENT_TARGET=15.0
 
 # The software variant has no Vulkan driver, no Venus protocol and no render
 # server; the other platforms render on KosmicKrisp.
@@ -128,9 +129,12 @@ ios)
 	TARGET=arm64-apple-ios$DEPLOYMENT_TARGET
 	EPOXY_SYSTEM=ios
 	SUBSYSTEM=ios
-	CONTRACT_NAME=ios-device-gpu-vulkan-arm64.tsv
+	# The legacy iOS 15-18 fork renders on the CPU: no Metal 4, no KosmicKrisp.
+	CONTRACT_NAME=ios-device-gpu-software-arm64.tsv
 	MINIMUM_OS_KEY=MinimumOSVersion
 	PREFIX_PLATFORM=ios-device-arm64
+	SOFTWARE=1
+	MESA_SOFTWARE_DRIVERS=llvmpipe,softpipe
 	;;
 ios-simulator)
 	DEPLOYMENT_TARGET=$IOS_DEPLOYMENT_TARGET
@@ -561,6 +565,7 @@ if [ "$SOFTWARE" -eq 0 ]; then
 else
 	LLVM_PREFIX="$TEMP_ROOT/llvm"
 	"$ROOT_DIR/dependencies/build-apple-gpu-llvm.sh" \
+		--platform "$PLATFORM" \
 		--archive "$LLVM_ARCHIVE" --prefix "$LLVM_PREFIX" \
 		--work-root "$TEMP_ROOT/llvm-work" --jobs "$JOBS"
 	# The cross file names the llvm-config that describes the Simulator

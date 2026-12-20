@@ -15,8 +15,14 @@ enum SceneCoverage {
     }
 
     static func covers(_ scene: UIWindowScene) -> Bool {
-        covers(
-            sceneSize: scene.effectiveGeometry.coordinateSpace.bounds.size,
+        if #available(iOS 26.0, *) {
+            return covers(
+                sceneSize: scene.effectiveGeometry.coordinateSpace.bounds.size,
+                screenSize: scene.screen.bounds.size
+            )
+        }
+        return covers(
+            sceneSize: scene.coordinateSpace.bounds.size,
             screenSize: scene.screen.bounds.size
         )
     }
@@ -56,10 +62,19 @@ final class SceneCoverageView: UIView {
         super.didMoveToWindow()
         observation = nil
         guard let scene = window?.windowScene else { return }
+        if #available(iOS 26.0, *) {
+            observeGeometry(of: scene)
+        } else {
+            update(from: scene)
+        }
+    }
+
+    @available(iOS 26.0, *)
+    private func observeGeometry(of scene: UIWindowScene) {
         observation = scene.observe(
             \.effectiveGeometry, options: [.initial, .new]
         ) { [weak self] scene, _ in
-            MainActor.assumeIsolated { self?.update(from: scene) }
+            DispatchQueue.main.async { self?.update(from: scene) }
         }
     }
 

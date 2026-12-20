@@ -39,13 +39,13 @@ public final class SpacePauser {
     /// attempt still under way for one pause is not mistaken for the next.
     private var epoch = 0
     private let effects: any SpacePauseEffects
-    private let wait: (Duration) async -> Void
+    private let wait: (TimeInterval) async -> Void
 
     /// `wait` is how the confirmation waits between its readings: real time
     /// unless a test says otherwise.
     public init(
         effects: any SpacePauseEffects,
-        wait: @escaping (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+        wait: @escaping (TimeInterval) async -> Void = { await TaskSleep.seconds($0) }
     ) {
         self.effects = effects
         self.wait = wait

@@ -148,6 +148,15 @@ final class GuestDisplayViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        if #available(iOS 26.0, *) {
+            observeInteractiveResize()
+        }
+    }
+
+    /// Interactive window resizing and the scene geometry that reports it
+    /// are iOS 26 APIs; older systems only send transition callbacks.
+    @available(iOS 26.0, *)
+    private func observeInteractiveResize() {
         guard sceneGeometryObservation == nil,
               let scene = view.window?.windowScene else { return }
         // An interactive window resize reports no transition of its own to
@@ -155,7 +164,7 @@ final class GuestDisplayViewController: UIViewController {
         sceneGeometryObservation = scene.observe(
             \.effectiveGeometry, options: [.initial, .new]
         ) { [weak self] scene, _ in
-            MainActor.assumeIsolated {
+            DispatchQueue.main.async {
                 guard let self else { return }
                 self.perform(self.resizeHold.interactiveResizeChanged(
                     scene.effectiveGeometry.isInteractivelyResizing
@@ -543,7 +552,7 @@ class GuestMetalView: MTKView, UIGestureRecognizerDelegate, UIPointerInteraction
             windowObserver = NotificationCenter.default.addObserver(
                 forName: UIWindow.didResignKeyNotification, object: window, queue: .main
             ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.hardwareInput?.releaseKeys() }
+                DispatchQueue.main.async { self?.hardwareInput?.releaseKeys() }
             }
         }
         if window == nil {

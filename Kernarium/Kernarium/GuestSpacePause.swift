@@ -52,11 +52,11 @@ final class GuestSpacePause: ObservableObject {
 
     /// How long Shut down may take before its buttons come back: the run
     /// ending takes the screen away.
-    static let shutDownBound = Duration.seconds(60)
+    static let shutDownBound: TimeInterval = 60
     /// How often the watch looks again while there is nothing to read: the
     /// guest is between boots, or the policy has paused it.
-    nonisolated static let idleInterval = Duration.seconds(5)
-    nonisolated static let answerInterval = Duration.seconds(1)
+    nonisolated static let idleInterval: TimeInterval = 5
+    nonisolated static let answerInterval: TimeInterval = 1
 
     /// The screen over the guest while it is paused or being paused; nil while
     /// the guest runs.
@@ -67,9 +67,9 @@ final class GuestSpacePause: ObservableObject {
     private let controller: () -> BackgroundController?
     private let refreshWindow: () -> Void
     private let harness: SpaceHarness?
-    private let idleInterval: Duration
-    private let answerInterval: Duration
-    private let checkInterval: (UInt64) -> Duration
+    private let idleInterval: TimeInterval
+    private let answerInterval: TimeInterval
+    private let checkInterval: (UInt64) -> TimeInterval
     private let pauser: SpacePauser
     private var watch: Task<Void, Never>?
     private var answers: Task<Void, Never>?
@@ -81,13 +81,13 @@ final class GuestSpacePause: ObservableObject {
         controller: @escaping () -> BackgroundController?,
         refreshWindow: @escaping () -> Void = {},
         harness: SpaceHarness? = nil,
-        answerInterval: Duration = GuestSpacePause.answerInterval,
-        idleInterval: Duration = GuestSpacePause.idleInterval,
-        checkInterval: @escaping (UInt64) -> Duration = {
+        answerInterval: TimeInterval = GuestSpacePause.answerInterval,
+        idleInterval: TimeInterval = GuestSpacePause.idleInterval,
+        checkInterval: @escaping (UInt64) -> TimeInterval = {
             RunSpace.nextCheck(freeBytes: $0)
         },
-        wait: @escaping (Duration) async -> Void = {
-            try? await Task.sleep(for: $0)
+        wait: @escaping (TimeInterval) async -> Void = {
+            await TaskSleep.seconds($0)
         }
     ) {
         self.idleInterval = idleInterval
@@ -138,7 +138,7 @@ final class GuestSpacePause: ObservableObject {
     private func watchSpace() async {
         while !Task.isCancelled {
             guard wantsWatch else {
-                try? await Task.sleep(for: idleInterval)
+                await TaskSleep.seconds(idleInterval)
                 continue
             }
             let free = freeSpace()
@@ -146,7 +146,7 @@ final class GuestSpacePause: ObservableObject {
                 await pauseGuest(freeBytes: free)
                 continue
             }
-            try? await Task.sleep(for: checkInterval(free))
+            await TaskSleep.seconds(checkInterval(free))
         }
     }
 
@@ -245,7 +245,7 @@ final class GuestSpacePause: ObservableObject {
         pause = current
         run.stop()
         Task { [weak self] in
-            try? await Task.sleep(for: Self.shutDownBound)
+            await TaskSleep.seconds(Self.shutDownBound)
             guard let self, self.pause?.working == .shuttingDown else { return }
             self.pause?.working = nil
         }
@@ -281,7 +281,7 @@ final class GuestSpacePause: ObservableObject {
     private func answerFromHarness() async {
         guard let harness else { return }
         while !Task.isCancelled {
-            try? await Task.sleep(for: answerInterval)
+            await TaskSleep.seconds(answerInterval)
             guard let current = pause, current.working == nil,
                   let answer = harness.answer() else { continue }
             switch (answer, current.stage) {

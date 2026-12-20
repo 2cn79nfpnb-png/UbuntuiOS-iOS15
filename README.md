@@ -1,8 +1,8 @@
-# UbuntuiOS
+# UbuntuiOS（iOS 15~18 特制版）
 
-[![build-kernarium-ipa](https://github.com/2cn79nfpnb-png/UbuntuiOS/actions/workflows/build-kernarium-ipa.yml/badge.svg)](https://github.com/2cn79nfpnb-png/UbuntuiOS/actions)
+[![build-kernarium-ipa](https://github.com/2cn79nfpnb-png/UbuntuiOS-iOS15/actions/workflows/build-kernarium-ipa.yml/badge.svg)](https://github.com/2cn79nfpnb-png/UbuntuiOS-iOS15/actions)
 
-把完整的 **Ubuntu 26.04.1 LTS（Resolute Raccoon，arm64）** 塞进 iPhone / iPad 的 iOS 移植版。基于 [Kernarium](https://github.com/imxieyi/Kernarium) 运行时改造，应用显示名 **UbuntuiOS**，Ubuntu ext4 镜像直接内嵌在 App 里，装上即开箱使用；并针对 CPU 与 GPU 做了加速（StikDebug JIT + Virtio-GPU 3D 驱动）。
+把完整的 **Ubuntu 26.04.1 LTS（Resolute Raccoon，arm64）** 塞进 iPhone / iPad 的 iOS 移植版，**本仓库是面向 iOS 15~18 的独立兼容分支**（主库见 [UbuntuiOS](https://github.com/2cn79nfpnb-png/UbuntuiOS)，面向 iOS 26+）。基于 [Kernarium](https://github.com/imxieyi/Kernarium) 运行时改造，应用显示名 **UbuntuiOS**，Ubuntu ext4 镜像直接内嵌在 App 里，装上即开箱使用；并针对 CPU 与 GPU 做了加速（StikDebug JIT + Virtio-GPU 3D 驱动 + Mesa llvmpipe/softpipe 软件渲染）。
 
 | 项目 | 值 |
 |---|---|
@@ -10,7 +10,8 @@
 | 客户机系统 | Ubuntu 26.04.1 LTS，arm64，内核 Mainline 6.18 LTS（User-mode Linux） |
 | 默认账号 | `ubuntu` / `123456`（可 `sudo`）；`root` / `123456` |
 | 内置镜像 | `ubuntu-26.04.1-arm64-kernarium.img`（2.1 GB，含 Mesa 3D 驱动） |
-| 最低系统 | iOS 26.0，arm64 真机（iPhone / iPad） |
+| 渲染后端 | Mesa llvmpipe / softpipe 软件光栅（无需 Metal 4；iOS 26+ 硬件加速请用主库） |
+| 最低系统 | **iOS 15.0 ~ 18.x**，arm64 真机（iPhone / iPad） |
 | 安装包 | 未签名 IPA（约 480 MB），用 SideStore / AltStore 自签安装 |
 | 许可 | GPL-2.0-or-later（见 [`LICENSES/`](LICENSES/)） |
 
@@ -31,7 +32,7 @@
 
 **从 GitHub Actions 获取 IPA**
 
-1. 打开 [Actions](https://github.com/2cn79nfpnb-png/UbuntuiOS/actions)，进入最新一次成功的 `build-kernarium-ipa` 运行。
+1. 打开 [Actions](https://github.com/2cn79nfpnb-png/UbuntuiOS-iOS15/actions)，进入最新一次成功的 `build-kernarium-ipa` 运行。
 2. 下载 artifact **`Kernarium-unsigned-ipa`**，解压得到 `Kernarium-unsigned.ipa` 与 `sha256.txt`。
 3. 校验：`shasum -a 256 Kernarium-unsigned.ipa`。
 
@@ -65,16 +66,17 @@
 |---|---|---|
 | CPU：JIT 引擎 | 新增 `Kernarium/Kernarium/JitAcceleration.swift` | 移植 Andarium 的 StikDebug 握手：检测已附加调试器 → `kernarium_runtime_loader_prepare_jit` → 启动 guest 时显式传 `use_jit = JIT(1)`，否则 `GADGETS(2)`。原版从未设 `use_jit`，默认一直跑慢速 gadget 解释器 |
 | 设置页 | 新增「Acceleration」区块 | 显示 JIT 状态（off / preparing / active / needsReopen / failed / waitingForDebugger），提供「Turn on JIT with StikDebug」按钮；`Info.plist` 声明 `stikdebug` scheme；`ContentView` 在打开 / 回到前台 / 启动前自动准备 JIT，准备中点击启动会等它完成而不是退回 gadget |
-| GPU：guest 3D 驱动 | 镜像内置 Mesa 26.2 的 Virtio-GPU 用户态驱动 | `virtio_gpu_dri.so`（virgl：OpenGL 4.6 / GLES 3.2）＋ `libvulkan_virtio.so` + `virtio_icd.json`（Vulkan 1.4 Venus）；工具：`mesa-utils` + `mesa-utils-bin`（`eglinfo` / `es2_info` / `glxinfo` / `vkgears` 等）、`vulkan-tools`（`vulkaninfo`）、`glmark2-es2-drm` / `glmark2-drm`（DRM 全屏 3D 基准演示）；运行库：`libegl1` / `libgles2` / `libgl1` / `libgbm1` / `libvulkan1` |
+| GPU：guest 3D 驱动 | 镜像内置 Mesa 26.2 的 Virtio-GPU 用户态驱动，主机侧为 iOS 15~18 软件渲染版 | `virtio_gpu_dri.so`（virgl：OpenGL 4.6 / GLES 3.2）；工具：`mesa-utils` + `mesa-utils-bin`（`eglinfo` / `es2_info` / `glxinfo` 等）、`glmark2-es2-drm` / `glmark2-drm`（DRM 全屏 3D 基准演示）；运行库：`libegl1` / `libgles2` / `libgl1` / `libgbm1` / `libvulkan1`。主机侧 KosmicKrisp 需要 Metal 4（iOS 26+），本分支改用 Mesa **llvmpipe / softpipe** 在 CPU 上光栅化，不再打包 KosmicKrisp / Venus |
 | 启动加速 | 精简 systemd 服务 | 屏蔽 ModemManager、open-vm-tools、lxd、ubuntu-advantage、chrony、udisks2、sysstat、mdmonitor、e2scrub、rsyslog、apport、networkd-wait-online、multipathd、lvm2-monitor 等；journald 改 volatile 只写内存；udev 规则确保 `/dev/dri/renderD*` 对 `render` 组（`ubuntu` 已加入 `render` / `video` / `sudo` / `input` / `audio` 等组）可访问 |
 
-GPU 渲染链路（主机侧沿用 Kernarium，本次补齐 guest 侧）：
+GPU 渲染链路（iOS 15~18 软件渲染分支）：
 
 ```
-guest app → Mesa virtio_gpu (virgl) ─┐
-                                     ├→ Virtio-GPU → vhost-user → virglrenderer
-guest app → Mesa Venus (libvulkan_virtio) ─┘         → Mesa Zink over KosmicKrisp → Metal → UIKit
+guest app → Mesa virtio_gpu (virgl) → Virtio-GPU → vhost-user → virglrenderer
+    → Mesa Gallium (llvmpipe / softpipe，CPU 光栅化) → Metal/UIKit 扫描输出
 ```
+
+> iOS 26+ 设备请使用主库 [UbuntuiOS](https://github.com/2cn79nfpnb-png/UbuntuiOS)，其 GPU 栈为 Zink over KosmicKrisp → Metal 的硬件 3D 加速。
 
 ## 启用 JIT（CPU 加速）
 
@@ -101,8 +103,8 @@ JIT 需要已安装 [StikDebug](https://github.com/straight-tamago/StikDebug) �
 登录 Ubuntu 后执行：
 
 ```bash
-vulkaninfo --summary          # 应看到 Virtio / Venus 设备
 eglinfo                       # 应看到 virtio_gpu / virgl 驱动
+# 软件渲染分支不启用 Venus：vulkaninfo 无设备属正常现象
 es2_info                      # GLES 版本与扩展
 dmesg | grep -i virtio_gpu    # 内核侧 virtio-gpu 探测日志
 ls -l /dev/dri                # 应有 card0 与 renderD128
@@ -136,11 +138,11 @@ A：按钮仅在 StikDebug 可被打开（已安装并配置 scheme）且状态�
 **Q：JIT 显示 `needsReopen`？**  
 A：JIT 可执行内存一个进程只能按一组（guest RAM、vCPU 数）准备一次；改了这两个设置后需从 StikDebug 重新打开 App 重新准备。
 
-**Q：3D 测试看不到 GPU？**  
-A：先在设置里确认 App 已正常启动 guest（`/dev/dri/renderD128` 存在）；`vulkaninfo --summary` 应列出 `Virtio` 相关设备，`eglinfo` 的 GBM 平台应显示 `virtio_gpu`，`sudo glmark2-es2-drm` 在 tty1 上应能全屏跑出分数。若只看到 `llvmpipe` / `swrast` 说明用到了软件回退，检查 `dmesg | grep -i virtio_gpu`。
+**Q：3D 测试看不到硬件 GPU？**  
+A：本分支面向 iOS 15~18，这些系统没有 Metal 4，主机侧本来就用 Mesa **llvmpipe / softpipe 软件光栅化**（所以 `eglinfo` 在 host 侧会看到 llvmpipe，这是预期行为）。确认 App 已正常启动 guest（`/dev/dri/renderD128` 存在）、`eglinfo` 的 GBM 平台显示 `virtio_gpu`、`sudo glmark2-es2-drm` 在 tty1 上能全屏跑出分数即可；`vulkaninfo` 在软件分支不提供 Venus 设备。
 
 **Q：Actions 构建很慢？**  
-A：完整流水线约 1.5 小时（内核、Apple GPU 运行时、运行时库、Xcode 构建）。仅修改 `README.md` / `docs/` 不会触发构建。
+A：完整流水线约 1.5~2 小时（内核、Apple GPU 运行时、软件渲染用 LLVM/Mesa、运行时库、Xcode 构建）。仅修改 `README.md` / `docs/` 不会触发构建。
 
 ## 构建
 
@@ -193,4 +195,4 @@ Andarium/                  上游 Android 应用源码（保留）
 - [KosmicKrisp](https://docs.mesa3d.org/drivers/kosmickrisp.html)、[Zink](https://docs.mesa3d.org/drivers/zink.html)、Mesa、virglrenderer：GPU 翻译与虚拟化栈。
 - Ubuntu 26.04 cloud images：guest rootfs。
 
-Kernarium 架构简述：User-mode Linux 内核编译为原生 arm64 代码并链接进 iOS 运行时框架，内核原生运行不做模拟；用户态程序由 iSH 风格的多线程解释器（或 JIT 引擎）执行，支持 SMP。GPU 加速由 KosmicKrisp（Vulkan→Metal）与 Zink（OpenGL/GLES over Vulkan）提供。使用 GPL-2.0-or-later 许可（除非文件 SPDX 头另有说明），详见 [`LICENSES/`](LICENSES/)。
+Kernarium 架构简述：User-mode Linux 内核编译为原生 arm64 代码并链接进 iOS 运行时框架，内核原生运行不做模拟；用户态程序由 iSH 风格的多线程解释器（或 JIT 引擎）执行，支持 SMP。主库的 GPU 加速由 KosmicKrisp（Vulkan→Metal）与 Zink（OpenGL/GLES over Vulkan）提供；本 iOS 15~18 分支由 Mesa llvmpipe / softpipe 在主机 CPU 上提供 Virtio-GPU 的 3D 渲染。使用 GPL-2.0-or-later 许可（除非文件 SPDX 头另有说明），详见 [`LICENSES/`](LICENSES/)。

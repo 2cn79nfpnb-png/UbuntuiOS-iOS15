@@ -193,7 +193,7 @@ SIMULATOR_AOT="$SIMULATOR_ANDROID_RUNTIME_TREE/lib/$AOT_FRAMEWORK.framework"
 # stack also has the Vulkan driver they render on, KosmicKrisp; the Simulator's
 # has none.
 GL_FRAMEWORKS="MesaEGL MesaGallium"
-GPU_FRAMEWORKS="$GL_FRAMEWORKS KosmicKrisp"
+GPU_FRAMEWORKS="$GL_FRAMEWORKS"
 
 # Packaging is an independent trust boundary: revalidate the complete source,
 # contract, provenance, binary-platform, and provider-negative policy before
@@ -363,11 +363,6 @@ for framework in $GL_FRAMEWORKS; do
 		"$DEVICE_GPU_PREFIX/dSYMs/$framework.framework.dSYM" \
 		"$SIMULATOR_GPU_PREFIX/dSYMs/$framework.framework.dSYM"
 done
-# KosmicKrisp needs Metal 4, so it has a device slice alone.
-if has_sdk device; then
-	create_xcframework KosmicKrisp "$DEVICE_GPU/KosmicKrisp.framework" "" \
-		"$DEVICE_GPU_PREFIX/dSYMs/KosmicKrisp.framework.dSYM" ""
-fi
 # install_privacy_manifest FRAMEWORK MANIFEST: the manifest goes into every
 # slice of the framework's XCFramework.
 PRIVACY_MANIFESTS="$ROOT_DIR/Kernarium/PrivacyManifests"
@@ -394,9 +389,6 @@ strip_debug_maps()
 	done
 }
 strip_debug_maps $RUNTIME_FRAMEWORKS $GL_FRAMEWORKS $AOT_FRAMEWORKS
-if has_sdk device; then
-	strip_debug_maps KosmicKrisp
-fi
 # A runtime's dSYM names the kernel's functions at their place in the carrier
 # section (scripts/kernel-dsym-symbols.py), which is how a crash report
 # symbolizes a panic's frames; its binary never does.
@@ -519,19 +511,20 @@ for slice_platform in $PACKAGED_SLICES; do
 			fail "$framework has an invalid runtime search path: $rpaths"
 	done
 done
-# KosmicKrisp has no Simulator slice, so an SDK set holds none for it.
-if has_sdk simulator; then
-	[ ! -e "$STAGE/KosmicKrisp.xcframework/ios-arm64-simulator" ] ||
-		fail "KosmicKrisp has a Simulator slice, which needs Metal 4"
-fi
-# The software renderer is the Simulator's alone: no device slice carries it,
-# and the Simulator's GL provider does.
+# Legacy fork: the iOS 15-18 device and the Simulator both render on the
+# software rasterizer, so their MesaGallium slices carry it and the runtimes
+# carry neither it nor KosmicKrisp (which needs Metal 4 and is not packaged).
 if has_sdk device; then
-	for framework in $RUNTIME_FRAMEWORKS $GPU_FRAMEWORKS; do
+	[ ! -e "$STAGE/KosmicKrisp.xcframework" ] ||
+		fail "KosmicKrisp.xcframework is not packaged by the legacy iOS 15-18 fork"
+	for framework in $RUNTIME_FRAMEWORKS; do
 		"$PYTHON" -B "$ROOT_DIR/scripts/check-software-renderer.py" --absent \
 			"$STAGE/$framework.xcframework/ios-arm64" ||
 			fail "a device slice of $framework carries the software renderer"
 	done
+	"$PYTHON" -B "$ROOT_DIR/scripts/check-software-renderer.py" --present \
+		"$STAGE/MesaGallium.xcframework/ios-arm64" ||
+		fail "the device MesaGallium does not carry the software renderer"
 fi
 if has_sdk simulator; then
 	"$PYTHON" -B "$ROOT_DIR/scripts/check-software-renderer.py" --present \

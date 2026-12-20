@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import Darwin
 import Foundation
 
 /// Seconds on a monotonic clock, for the intervals an application measures
@@ -9,21 +10,21 @@ import Foundation
 /// declare, and nothing here compares a reading with another clock's
 /// timestamp. A reading counts from the first one the process takes.
 public nonisolated enum MonotonicClock {
-    private static let continuousOrigin = ContinuousClock.now
-    private static let suspendingOrigin = SuspendingClock.now
+    private static func seconds(_ ticks: UInt64) -> Double {
+        var info = mach_timebase_info_data_t()
+        mach_timebase_info(&info)
+        let nanos = Double(ticks) * Double(info.numer) / Double(info.denom)
+        return nanos / 1e9
+    }
 
     /// Runs while the device sleeps.
     public static func continuousSeconds() -> Double {
-        seconds(continuousOrigin.duration(to: .now))
+        seconds(mach_continuous_time())
     }
 
     /// Stands still while the device sleeps, as `systemUptime` did: a start's
     /// time on the boot screen does not grow across a sleep.
     public static func suspendingSeconds() -> Double {
-        seconds(suspendingOrigin.duration(to: .now))
-    }
-
-    private static func seconds(_ elapsed: Duration) -> Double {
-        Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+        seconds(mach_absolute_time())
     }
 }

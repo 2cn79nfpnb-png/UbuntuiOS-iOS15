@@ -191,7 +191,7 @@ final class JitAcceleration: ObservableObject {
         poll = Task { [weak self] in
             let deadline = Date().addingTimeInterval(Self.waitLimit)
             while !Task.isCancelled, Date() < deadline {
-                try? await Task.sleep(for: .milliseconds(500))
+                try? await Task.sleep(nanoseconds: 500_000_000)
                 guard let self else { return }
                 if kernarium_runtime_loader_debugger_attached() != 0 {
                     self.debuggerAttached = true
